@@ -144,6 +144,7 @@ When a text file exceeds 10,000 characters:
 - MiniMax API key
 - `axios` dependency (installed via pnpm)
 - `play-sound` dependency (for `text-to-audio-stream.js` only - requires a working audio player on your system)
+- `brew install mpv`
 
 # Sound Rags
 - https://platform.minimax.io/docs/api-reference/speech-t2a-http

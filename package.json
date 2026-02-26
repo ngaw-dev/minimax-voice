@@ -22,6 +22,7 @@
   "dependencies": {
     "axios": "^1.8.4",
     "dotenv": "^16.4.7",
-    "play-sound": "^1.1.6"
+    "play-sound": "^1.1.6",
+    "ws": "^8.18.0"
   }
 }
