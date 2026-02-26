@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 import axios from 'axios';
 import fs from 'fs';
 import path from 'path';
-import playSound from 'play-sound';
+import { spawn } from 'child_process';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -98,6 +98,8 @@ async function textToAudioStream(text, apiKey) {
     // Collect all chunks from the stream
     const chunks = [];
     let buffer = '';
+    const chunkHashes = new Set();
+    let firstChunkReceived = false;
 
     return new Promise((resolve, reject) => {
       response.data.on('data', (chunk) => {
@@ -118,7 +120,24 @@ async function textToAudioStream(text, apiKey) {
                 const data = JSON.parse(jsonStr);
                 // Audio hex data is in data.data.audio
                 if (data.data && data.data.audio) {
-                  chunks.push(Buffer.from(data.data.audio, 'hex'));
+                  const audioChunk = Buffer.from(data.data.audio, 'hex');
+                  const chunkHash = audioChunk.toString('hex');
+
+                  // Check if chunk starts with ID3 header (49 44 33) - indicates a complete MP3
+                  const startsWithID3 = audioChunk.length >= 3 &&
+                    audioChunk[0] === 0x49 && audioChunk[1] === 0x44 && audioChunk[2] === 0x33;
+
+                  // Skip chunks that start with ID3 header if we already have audio (duplicate MP3)
+                  if (startsWithID3 && firstChunkReceived) {
+                    console.log(`Skipping duplicate MP3: ${audioChunk.length} bytes (starts with ID3 header)`);
+                  } else if (chunkHashes.has(chunkHash)) {
+                    console.log(`Duplicate chunk detected: ${audioChunk.length} bytes - SKIPPING`);
+                  } else {
+                    chunkHashes.add(chunkHash);
+                    firstChunkReceived = true;
+                    console.log(`Received chunk: ${audioChunk.length} bytes, total chunks: ${chunks.length + 1}`);
+                    chunks.push(audioChunk);
+                  }
                 }
               } catch (e) {
                 // Skip invalid JSON
@@ -138,7 +157,23 @@ async function textToAudioStream(text, apiKey) {
               try {
                 const data = JSON.parse(jsonStr);
                 if (data.data && data.data.audio) {
-                  chunks.push(Buffer.from(data.data.audio, 'hex'));
+                  const audioChunk = Buffer.from(data.data.audio, 'hex');
+                  const chunkHash = audioChunk.toString('hex');
+
+                  // Check if chunk starts with ID3 header
+                  const startsWithID3 = audioChunk.length >= 3 &&
+                    audioChunk[0] === 0x49 && audioChunk[1] === 0x44 && audioChunk[2] === 0x33;
+
+                  if (startsWithID3 && firstChunkReceived) {
+                    console.log(`Skipping duplicate MP3: ${audioChunk.length} bytes (starts with ID3 header)`);
+                  } else if (!chunkHashes.has(chunkHash)) {
+                    chunkHashes.add(chunkHash);
+                    firstChunkReceived = true;
+                    console.log(`Received final chunk: ${audioChunk.length} bytes, total chunks: ${chunks.length + 1}`);
+                    chunks.push(audioChunk);
+                  } else {
+                    console.log(`Duplicate final chunk detected: ${audioChunk.length} bytes - SKIPPING`);
+                  }
                 }
               } catch (e) {
                 // Skip invalid JSON
@@ -151,6 +186,17 @@ async function textToAudioStream(text, apiKey) {
         if (audioBuffer.length === 0) {
           reject(new Error('No audio data received from streaming response'));
         } else {
+          // Check for multiple ID3 headers (hex: 49 44 33) indicating each chunk is a complete MP3
+          let id3Count = 0;
+          for (let i = 0; i < audioBuffer.length - 2; i++) {
+            if (audioBuffer[i] === 0x49 && audioBuffer[i + 1] === 0x44 && audioBuffer[i + 2] === 0x33) {
+              id3Count++;
+              console.log(`ID3 header found at position ${i}`);
+            }
+          }
+          console.log(`Total ID3 headers found: ${id3Count}`);
+          console.log(`Final buffer size: ${(audioBuffer.length / 1024).toFixed(2)} KB`);
+          console.log('audioBuffer', audioBuffer);
           resolve(audioBuffer);
         }
       });
@@ -177,12 +223,15 @@ async function textToAudioStream(text, apiKey) {
  */
 function playAudioBuffer(audioBuffer, tempFilePath) {
   return new Promise((resolve, reject) => {
-    const player = playSound();
-
     // Write buffer to temp file
     fs.writeFileSync(tempFilePath, audioBuffer);
+    console.log('---- playing audio');
 
-    player.play(tempFilePath, (err) => {
+    // Use afplay directly for better control
+    const player = spawn('afplay', [tempFilePath]);
+
+    player.on('close', (code) => {
+      console.log('---- audio played');
       // Clean up temp file after playback
       try {
         fs.unlinkSync(tempFilePath);
@@ -190,11 +239,21 @@ function playAudioBuffer(audioBuffer, tempFilePath) {
         // Ignore cleanup errors
       }
 
-      if (err) {
-        reject(err);
-      } else {
+      if (code === 0) {
         resolve();
+      } else {
+        reject(new Error(`afplay exited with code ${code}`));
       }
+    });
+
+    player.on('error', (err) => {
+      // Clean up temp file on error
+      try {
+        fs.unlinkSync(tempFilePath);
+      } catch (e) {
+        // Ignore cleanup errors
+      }
+      reject(err);
     });
   });
 }
