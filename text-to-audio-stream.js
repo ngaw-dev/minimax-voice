@@ -216,6 +216,102 @@ async function textToAudioStream(text, apiKey) {
 }
 
 /**
+ * Generate a simple beep WAV file buffer
+ * @returns {Buffer} WAV file data
+ */
+function generateBeepBuffer() {
+  const sampleRate = 44100;
+  const duration = 0.1; // 100ms beep
+  const frequency = 800; // 800Hz tone
+  const numSamples = Math.floor(sampleRate * duration);
+  const byteLength = numSamples * 2; // 16-bit samples
+
+  const wavHeader = Buffer.alloc(44);
+  wavHeader.write('RIFF', 0);
+  wavHeader.writeUInt32LE(36 + byteLength, 4); // file size
+  wavHeader.write('WAVE', 8);
+  wavHeader.write('fmt ', 12);
+  wavHeader.writeUInt32LE(16, 16); // fmt chunk size
+  wavHeader.writeUInt16LE(1, 20); // audio format (PCM)
+  wavHeader.writeUInt16LE(1, 22); // num channels
+  wavHeader.writeUInt32LE(sampleRate, 24); // sample rate
+  wavHeader.writeUInt32LE(sampleRate * 2, 28); // byte rate
+  wavHeader.writeUInt16LE(2, 32); // block align
+  wavHeader.writeUInt16LE(16, 34); // bits per sample
+  wavHeader.write('data', 36);
+  wavHeader.writeUInt32LE(byteLength, 40); // data size
+
+  const audioData = Buffer.alloc(byteLength);
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    const value = Math.sin(2 * Math.PI * frequency * t);
+    const sample = Math.max(-32768, Math.min(32767, Math.floor(value * 16383)));
+    audioData.writeInt16LE(sample, i * 2);
+  }
+
+  return Buffer.concat([wavHeader, audioData]);
+}
+
+/**
+ * Play a looping dummy sound and return a stop function
+ * @returns {Function} Function to stop the dummy sound
+ */
+function playDummySound() {
+  let player = null;
+  let isPlaying = false;
+  let timeoutId = null;
+  const beepFile = path.join(process.env.TMP || '/tmp', `minimax-beep-${Date.now()}.wav`);
+
+  try {
+    // Write the beep sound to a temp file
+    fs.writeFileSync(beepFile, generateBeepBuffer());
+
+    // Play beep in a loop using afplay
+    const playBeep = () => {
+      if (!isPlaying) return;
+
+      player = spawn('afplay', [beepFile]);
+
+      player.on('close', () => {
+        if (isPlaying) {
+          timeoutId = setTimeout(playBeep, 50); // Small gap between beeps
+        }
+      });
+
+      player.on('error', () => {
+        // Ignore errors and continue looping
+        if (isPlaying) {
+          timeoutId = setTimeout(playBeep, 50);
+        }
+      });
+    };
+
+    isPlaying = true;
+    playBeep();
+
+  } catch (e) {
+    // If beep generation fails, silently continue
+  }
+
+  // Return stop function
+  return () => {
+    isPlaying = false;
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+    if (player) {
+      player.kill();
+    }
+    // Clean up beep file
+    try {
+      fs.unlinkSync(beepFile);
+    } catch (e) {
+      // Ignore cleanup errors
+    }
+  };
+}
+
+/**
  * Play audio buffer and return a promise that resolves when playback completes
  * @param {Buffer} audioBuffer - Audio data to play
  * @param {string} tempFilePath - Temporary file path to use
@@ -317,7 +413,14 @@ async function main() {
       console.log(`\nProcessing chunk ${chunkNum}/${chunks.length} (${chunkText.length} characters)...`);
       console.log('Streaming audio from API...');
 
+      // Start dummy sound during streaming
+      const stopDummySound = playDummySound();
+
       const audioBuffer = await textToAudioStream(chunkText, apiKey);
+
+      // Stop dummy sound when audio is ready
+      stopDummySound();
+
       console.log(`✓ Received audio: ${(audioBuffer.length / 1024).toFixed(2)} KB`);
 
       // Create temp file path for playback
