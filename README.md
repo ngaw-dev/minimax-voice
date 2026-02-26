@@ -114,20 +114,11 @@ When a text file exceeds 10,000 characters:
 - MiniMax API key
 - `axios` dependency (installed via pnpm)
 
-# Emotions
-
-{neutral}{/neutral}
-{fluent}{/fluent}
-{surprised}{/surprised}
-{disgusted}{/disgusted}
-{angry}{/angry}
-{fearful}{/fearful}
-{happy}{/happy}
-{sad}{/sad}
-
 # Sound Rags
-
-(laughs)(chuckle)(coughs)(clear-throat)(groans)(breath)(pant)(inhale)
+- https://platform.minimax.io/docs/api-reference/speech-t2a-http
+- https://platform.minimax.io/docs/api-reference/speech-t2a-http#body-text
+- Interjection tags: Only supported when using speech-2.8-hd or speech-2.8-turbo models. Supported interjections: (laughs), (chuckle), (coughs), (clear-throat), (groans), (breath), (pant), (inhale), (exhale), (gasps), (sniffs), (sighs), (snorts), (burps), (lip-smacking), (humming), (hissing), (emm), (sneezes).
+- Emotions: Not supported yet
 
 ## License
 

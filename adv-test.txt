@@ -1,7 +1,7 @@
-{surprised}Create custom plugins to extend Claude Code with skills, agents, hooks, and (coughs) MCP servers.{/surprised}
+ {surprised} Create custom plugins to extend Claude Code with skills, agents, hooks, and (coughs) MCP servers. {/surprised} 
 
-{happy}Plugins let you extend Claude Code with custom functionality that (clear-throat) can be shared across projects and teams.{/happy} 
+ {happy} Plugins let you extend Claude Code with custom functionality that (clear-throat) can be shared across projects and teams. {/happy} 
 
-{sad}This guide covers creating your own plugins with skills, agents, hooks, (groans) and MCP servers.{/sad}
+ {sad} This guide covers creating your own plugins with skills, agents, hooks, (groans) and MCP servers. {/sad} 
 
-{fearful}Looking to install existing plugins? See (inhale)Discover and install plugins. For complete technical specifications, (pant)see Plugins reference.{fearful}
+ {fearful} Looking to install existing plugins? See (inhale) Discover and install plugins. For complete technical specifications, (pant) see Plugins reference. {/fearful} 

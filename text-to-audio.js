@@ -4,7 +4,6 @@ import dotenv from 'dotenv';
 import axios from 'axios';
 import fs from 'fs';
 import path from 'path';
-import { exec } from 'child_process';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -207,14 +206,6 @@ async function main() {
     if (chunks.length > 1) {
       console.log(`Created ${chunks.length} file(s) starting with: ${getChunkFileName(outputPath, 1)}`);
     }
-
-    // Play the audio file
-    console.log('\nPlaying audio...');
-    exec(`open "${getChunkFileName(outputPath, 1)}"`, (error) => {
-      if (error) {
-        console.error('Failed to play audio:', error.message);
-      }
-    });
 
   } catch (error) {
     console.error('Error:', error.message);
