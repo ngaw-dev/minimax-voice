@@ -5,6 +5,9 @@ A Node.js CLI tool that converts text files to audio using the MiniMax T2A API.
 ## Features
 
 - Convert text files to MP3 audio using MiniMax's speech synthesis
+- **Two modes**:
+  - `text-to-audio.js` - Save audio to file
+  - `text-to-audio-stream.js` - Stream & play audio directly (faster)
 - Automatic text chunking for files over 10,000 characters
 - Smart sentence boundary detection when splitting text
 - Numbered output files for multi-chunk conversions
@@ -38,12 +41,27 @@ Get your API key from: https://platform.minimax.io/
 
 ## Usage
 
-### Basic Usage
+### Script 1: Save Audio to File (`text-to-audio.js`)
+
+Converts text and saves the audio to a file.
 
 ```bash
-# .env file is auto-loaded, or set API key explicitly
 node text-to-audio.js input.txt output.mp3
 ```
+
+### Script 2: Stream & Play Audio (`text-to-audio-stream.js`)
+
+Converts text using streaming API and plays audio directly. Faster time-to-first-audio.
+
+```bash
+# From a file
+node text-to-audio-stream.js input.txt
+
+# Direct text input
+node text-to-audio-stream.js "Hello, this is a test"
+```
+
+**Note**: The streaming script requires `play-sound` dependency and a working audio player on your system.
 
 ### Large Files (Auto-split)
 
@@ -63,32 +81,44 @@ MINIMAX_API_KEY=xxx node text-to-audio.js large-book.txt audiobook.mp3
 
 ### Environment Variables
 
-| Variable          | Description          | Required |
-| ----------------- | -------------------- | -------- |
-| `MINIMAX_API_KEY` | Your MiniMax API key | Yes      |
+| Variable            | Description                | Required | Default              |
+| ------------------- | -------------------------- | -------- | -------------------- |
+| `MINIMAX_API_KEY`   | Your MiniMax API key       | Yes      | -                    |
+| `MINIMAX_VOICE_ID`  | Voice ID to use            | No       | `English_Expressive_...` |
 
 ## Examples
 
 ```bash
-# .env file is auto-loaded, or set API key explicitly
+# Save audio to file
 node text-to-audio.js article.txt article.mp3
+
+# Stream and play audio directly
+node text-to-audio-stream.js article.txt
+
+# Play direct text
+node text-to-audio-stream.js "Hello world!"
 
 # Convert a book (auto-splits into multiple files)
 node text-to-audio.js novel.txt novel.mp3
 # Output: novel-1.mp3, novel-2.mp3, novel-3.mp3, ...
-
-# Override .env with explicit API key if needed
-MINIMAX_API_KEY=sk-xxx node text-to-audio.js speech.txt speech.mp3
 ```
 
 ## How It Works
 
+### `text-to-audio.js` (Save to File)
 1. **Reads** the input text file
 2. **Checks** if text exceeds 10,000 characters (MiniMax API limit)
 3. **Splits** text into chunks if needed, respecting sentence boundaries
 4. **Calls** MiniMax T2A API for each chunk
 5. **Decodes** hex-encoded audio response to MP3
 6. **Saves** audio files with numbered suffixes for chunks
+
+### `text-to-audio-stream.js` (Stream & Play)
+1. **Reads** input from file or direct text
+2. **Streams** audio from MiniMax API using SSE (reduces time-to-first-audio)
+3. **Collects** audio chunks from the stream
+4. **Plays** audio using system's default player
+5. **Cleans up** temporary files after playback
 
 ## Text Splitting
 
@@ -113,6 +143,7 @@ When a text file exceeds 10,000 characters:
 - Node.js (ES modules enabled)
 - MiniMax API key
 - `axios` dependency (installed via pnpm)
+- `play-sound` dependency (for `text-to-audio-stream.js` only - requires a working audio player on your system)
 
 # Sound Rags
 - https://platform.minimax.io/docs/api-reference/speech-t2a-http

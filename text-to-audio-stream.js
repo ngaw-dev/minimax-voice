@@ -1,0 +1,280 @@
+#!/usr/bin/env node
+
+import dotenv from 'dotenv';
+import axios from 'axios';
+import fs from 'fs';
+import path from 'path';
+import playSound from 'play-sound';
+
+// Load environment variables from .env file
+dotenv.config();
+
+const MAX_TEXT_LENGTH = 10000;
+const API_ENDPOINT = 'https://api-uw.minimax.io/v1/t2a_v2';
+
+/**
+ * Split text into chunks that respect sentence boundaries
+ * @param {string} text - The text to split
+ * @param {number} maxLength - Maximum length per chunk
+ * @returns {string[]} Array of text chunks
+ */
+function splitTextIntoChunks(text, maxLength) {
+  const chunks = [];
+  let remainingText = text;
+
+  while (remainingText.length > maxLength) {
+    // Find the last sentence boundary before the limit
+    let splitIndex = maxLength;
+
+    // Look for sentence endings: . ! ? followed by space or end of string
+    const sentenceEndPattern = /[.!?](?:\s|$)/;
+    let bestMatch = -1;
+
+    // Search backwards from maxLength for the last sentence ending
+    for (let i = maxLength - 1; i >= maxLength - 500 && i >= 0; i--) {
+      const substring = remainingText.slice(0, i + 1);
+      const match = substring.match(sentenceEndPattern);
+      if (match) {
+        bestMatch = substring.lastIndexOf(match[0]);
+        if (bestMatch !== -1) {
+          splitIndex = bestMatch + match[0].length;
+          break;
+        }
+      }
+    }
+
+    // If no sentence boundary found, split at nearest space
+    if (bestMatch === -1) {
+      const lastSpaceIndex = remainingText.lastIndexOf(' ', maxLength);
+      if (lastSpaceIndex !== -1) {
+        splitIndex = lastSpaceIndex + 1;
+      } else {
+        splitIndex = maxLength;
+      }
+    }
+
+    chunks.push(remainingText.slice(0, splitIndex).trim());
+    remainingText = remainingText.slice(splitIndex).trim();
+  }
+
+  // Add remaining text
+  if (remainingText.length > 0) {
+    chunks.push(remainingText);
+  }
+
+  return chunks;
+}
+
+/**
+ * Convert text to audio using MiniMax API with streaming
+ * @param {string} text - Text to convert
+ * @param {string} apiKey - MiniMax API key
+ * @returns {Promise<Buffer>} Audio data as buffer
+ */
+async function textToAudioStream(text, apiKey) {
+  try {
+    const response = await axios.post(
+      API_ENDPOINT,
+      {
+        model: 'speech-2.8-hd',
+        text: text,
+        stream: true,
+        voice_setting: {
+          voice_id: process.env.MINIMAX_VOICE_ID,
+        },
+        audio_setting: {
+          format: 'mp3'
+        }
+      },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        responseType: 'stream'
+      }
+    );
+
+    // Collect all chunks from the stream
+    const chunks = [];
+    let buffer = '';
+
+    return new Promise((resolve, reject) => {
+      response.data.on('data', (chunk) => {
+        buffer += chunk.toString();
+
+        // Process complete SSE messages (separated by double newlines)
+        let lines = buffer.split(/\n\n/);
+        buffer = lines.pop() || ''; // Keep incomplete message in buffer
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+
+          // SSE format: "data: {json}"
+          if (line.startsWith('data:')) {
+            const jsonStr = line.slice(5).trim();
+            if (jsonStr && jsonStr !== '[DONE]') {
+              try {
+                const data = JSON.parse(jsonStr);
+                // Audio hex data is in data.data.audio
+                if (data.data && data.data.audio) {
+                  chunks.push(Buffer.from(data.data.audio, 'hex'));
+                }
+              } catch (e) {
+                // Skip invalid JSON
+              }
+            }
+          }
+        }
+      });
+
+      response.data.on('end', () => {
+        // Process any remaining data in buffer
+        if (buffer.trim()) {
+          const line = buffer.trim();
+          if (line.startsWith('data:')) {
+            const jsonStr = line.slice(5).trim();
+            if (jsonStr && jsonStr !== '[DONE]') {
+              try {
+                const data = JSON.parse(jsonStr);
+                if (data.data && data.data.audio) {
+                  chunks.push(Buffer.from(data.data.audio, 'hex'));
+                }
+              } catch (e) {
+                // Skip invalid JSON
+              }
+            }
+          }
+        }
+
+        const audioBuffer = Buffer.concat(chunks);
+        if (audioBuffer.length === 0) {
+          reject(new Error('No audio data received from streaming response'));
+        } else {
+          resolve(audioBuffer);
+        }
+      });
+
+      response.data.on('error', (error) => {
+        reject(error);
+      });
+    });
+  } catch (error) {
+    if (error.response) {
+      throw new Error(
+        `API Error: ${error.response.status} - ${JSON.stringify(error.response.data)}`
+      );
+    }
+    throw error;
+  }
+}
+
+/**
+ * Play audio buffer and return a promise that resolves when playback completes
+ * @param {Buffer} audioBuffer - Audio data to play
+ * @param {string} tempFilePath - Temporary file path to use
+ * @returns {Promise<void>}
+ */
+function playAudioBuffer(audioBuffer, tempFilePath) {
+  return new Promise((resolve, reject) => {
+    const player = playSound();
+
+    // Write buffer to temp file
+    fs.writeFileSync(tempFilePath, audioBuffer);
+
+    player.play(tempFilePath, (err) => {
+      // Clean up temp file after playback
+      try {
+        fs.unlinkSync(tempFilePath);
+      } catch (e) {
+        // Ignore cleanup errors
+      }
+
+      if (err) {
+        reject(err);
+      } else {
+        resolve();
+      }
+    });
+  });
+}
+
+/**
+ * Main function
+ */
+async function main() {
+  // Parse command line arguments
+  const args = process.argv.slice(2);
+
+  if (args.length < 1) {
+    console.error('Usage: node text-to-audio-stream.js <input.txt|text>');
+    console.error('  input.txt : Path to the text file to convert, or provide text directly');
+    console.error('\nNote: MINIMAX_API_KEY must be set in .env file or as environment variable');
+    process.exit(1);
+  }
+
+  const input = args[0];
+
+  // Check for API key
+  const apiKey = process.env.MINIMAX_API_KEY;
+  if (!apiKey) {
+    console.error('Error: MINIMAX_API_KEY environment variable is required');
+    console.error('Set it with: export MINIMAX_API_KEY=your-api-key');
+    process.exit(1);
+  }
+
+  try {
+    let text;
+
+    // Check if input is a file or direct text
+    if (fs.existsSync(input)) {
+      console.log(`Reading input file: ${input}`);
+      text = fs.readFileSync(input, 'utf-8');
+    } else {
+      text = input;
+    }
+
+    if (text.length === 0) {
+      console.error('Error: Input text is empty');
+      process.exit(1);
+    }
+
+    console.log(`Text length: ${text.length} characters`);
+
+    // Split into chunks if necessary
+    const chunks = text.length > MAX_TEXT_LENGTH
+      ? splitTextIntoChunks(text, MAX_TEXT_LENGTH)
+      : [text];
+
+    if (chunks.length > 1) {
+      console.log(`Text exceeds ${MAX_TEXT_LENGTH} characters. Processing ${chunks.length} chunks...`);
+    }
+
+    // Process each chunk
+    for (let i = 0; i < chunks.length; i++) {
+      const chunkNum = i + 1;
+      const chunkText = chunks[i];
+
+      console.log(`\nProcessing chunk ${chunkNum}/${chunks.length} (${chunkText.length} characters)...`);
+      console.log('Streaming audio from API...');
+
+      const audioBuffer = await textToAudioStream(chunkText, apiKey);
+      console.log(`✓ Received audio: ${(audioBuffer.length / 1024).toFixed(2)} KB`);
+
+      // Create temp file path for playback
+      const tempFile = path.join(process.env.TMP || '/tmp', `minimax-audio-${Date.now()}.mp3`);
+
+      console.log('Playing audio...');
+      await playAudioBuffer(audioBuffer, tempFile);
+      console.log('✓ Playback complete');
+    }
+
+    console.log('\n✓ All done!');
+
+  } catch (error) {
+    console.error('Error:', error.message);
+    process.exit(1);
+  }
+}
+
+main();
