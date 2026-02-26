@@ -1,0 +1,20 @@
+{
+  "name": "minimax-voice",
+  "version": "1.0.0",
+  "description": "CLI tool to convert text files to audio using MiniMax T2A API",
+  "type": "module",
+  "main": "text-to-audio.js",
+  "bin": {
+    "minimax-t2a": "./text-to-audio.js"
+  },
+  "scripts": {
+    "start": "node text-to-audio.js"
+  },
+  "keywords": ["text-to-speech", "tts", "minimax", "audio", "cli"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.8.4",
+    "dotenv": "^16.4.7"
+  }
+}

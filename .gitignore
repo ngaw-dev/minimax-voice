@@ -1,0 +1,18 @@
+# API Keys
+.env
+
+# Dependencies
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Output files
+*.mp3
+!test.mp3
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
