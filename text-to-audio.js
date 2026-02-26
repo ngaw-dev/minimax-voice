@@ -81,7 +81,7 @@ async function textToAudio(text, apiKey) {
         stream: false,
         output_format: 'hex',
         voice_setting: {
-            voice_id: 'moss_audio_7b94165c-1301-11f1-ac74-7afee3fc1288'
+            voice_id: process.env.MINIMAX_VOICE_ID,
         },
         audio_setting: {
           format: 'mp3'

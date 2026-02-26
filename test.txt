@@ -1,1 +1,4 @@
-Hello world, this is a test of the MiniMax text-to-audio conversion tool.
+Create custom plugins to extend Claude Code with skills, agents, hooks, and MCP servers.
+
+Plugins let you extend Claude Code with custom functionality that can be shared across projects and teams. This guide covers creating your own plugins with skills, agents, hooks, and MCP servers.
+Looking to install existing plugins? See Discover and install plugins. For complete technical specifications, see Plugins reference.

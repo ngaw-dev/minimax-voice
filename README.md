@@ -56,16 +56,16 @@ MINIMAX_API_KEY=xxx node text-to-audio.js large-book.txt audiobook.mp3
 
 ### Arguments
 
-| Argument | Description | Required |
-|----------|-------------|----------|
-| `input.txt` | Path to the text file to convert | Yes |
-| `output.mp3` | Path for the output audio file | Yes |
+| Argument     | Description                      | Required |
+| ------------ | -------------------------------- | -------- |
+| `input.txt`  | Path to the text file to convert | Yes      |
+| `output.mp3` | Path for the output audio file   | Yes      |
 
 ### Environment Variables
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `MINIMAX_API_KEY` | Your MiniMax API key | Yes |
+| Variable          | Description          | Required |
+| ----------------- | -------------------- | -------- |
+| `MINIMAX_API_KEY` | Your MiniMax API key | Yes      |
 
 ## Examples
 
@@ -93,6 +93,7 @@ MINIMAX_API_KEY=sk-xxx node text-to-audio.js speech.txt speech.mp3
 ## Text Splitting
 
 When a text file exceeds 10,000 characters:
+
 - Text is split at sentence boundaries (`.`, `!`, `?`)
 - Falls back to word boundaries if no sentence ending is found
 - Each chunk is processed separately
@@ -112,6 +113,21 @@ When a text file exceeds 10,000 characters:
 - Node.js (ES modules enabled)
 - MiniMax API key
 - `axios` dependency (installed via pnpm)
+
+# Emotions
+
+{neutral}{/neutral}
+{fluent}{/fluent}
+{surprised}{/surprised}
+{disgusted}{/disgusted}
+{angry}{/angry}
+{fearful}{/fearful}
+{happy}{/happy}
+{sad}{/sad}
+
+# Sound Rags
+
+(laughs)(chuckle)(coughs)(clear-throat)(groans)(breath)(pant)(inhale)
 
 ## License
 
