@@ -76,7 +76,7 @@ async function textToAudioStream(text, apiKey) {
     const response = await axios.post(
       API_ENDPOINT,
       {
-        model: 'speech-2.8-hd',
+        model: 'speech-2.8-turbo',
         text: text,
         stream: true,
         voice_setting: {
@@ -216,82 +216,37 @@ async function textToAudioStream(text, apiKey) {
 }
 
 /**
- * Generate a simple beep WAV file buffer
- * @returns {Buffer} WAV file data
- */
-function generateBeepBuffer() {
-  const sampleRate = 44100;
-  const duration = 0.1; // 100ms beep
-  const frequency = 800; // 800Hz tone
-  const numSamples = Math.floor(sampleRate * duration);
-  const byteLength = numSamples * 2; // 16-bit samples
-
-  const wavHeader = Buffer.alloc(44);
-  wavHeader.write('RIFF', 0);
-  wavHeader.writeUInt32LE(36 + byteLength, 4); // file size
-  wavHeader.write('WAVE', 8);
-  wavHeader.write('fmt ', 12);
-  wavHeader.writeUInt32LE(16, 16); // fmt chunk size
-  wavHeader.writeUInt16LE(1, 20); // audio format (PCM)
-  wavHeader.writeUInt16LE(1, 22); // num channels
-  wavHeader.writeUInt32LE(sampleRate, 24); // sample rate
-  wavHeader.writeUInt32LE(sampleRate * 2, 28); // byte rate
-  wavHeader.writeUInt16LE(2, 32); // block align
-  wavHeader.writeUInt16LE(16, 34); // bits per sample
-  wavHeader.write('data', 36);
-  wavHeader.writeUInt32LE(byteLength, 40); // data size
-
-  const audioData = Buffer.alloc(byteLength);
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const value = Math.sin(2 * Math.PI * frequency * t);
-    const sample = Math.max(-32768, Math.min(32767, Math.floor(value * 16383)));
-    audioData.writeInt16LE(sample, i * 2);
-  }
-
-  return Buffer.concat([wavHeader, audioData]);
-}
-
-/**
- * Play a looping dummy sound and return a stop function
+ * Play a looping hmm sound and return a stop function
  * @returns {Function} Function to stop the dummy sound
  */
 function playDummySound() {
   let player = null;
   let isPlaying = false;
   let timeoutId = null;
-  const beepFile = path.join(process.env.TMP || '/tmp', `minimax-beep-${Date.now()}.wav`);
+  const hmmFile = path.join(process.cwd(), 'hmm.mp3');
 
-  try {
-    // Write the beep sound to a temp file
-    fs.writeFileSync(beepFile, generateBeepBuffer());
+  // Play hmm.mp3 in a loop using afplay
+  const playHmm = () => {
+    if (!isPlaying) return;
 
-    // Play beep in a loop using afplay
-    const playBeep = () => {
-      if (!isPlaying) return;
+    player = spawn('afplay', [hmmFile]);
 
-      player = spawn('afplay', [beepFile]);
+    player.on('close', () => {
+      if (isPlaying) {
+        timeoutId = setTimeout(playHmm, 50); // Small gap between loops
+      }
+    });
 
-      player.on('close', () => {
-        if (isPlaying) {
-          timeoutId = setTimeout(playBeep, 50); // Small gap between beeps
-        }
-      });
+    player.on('error', () => {
+      // Ignore errors and continue looping
+      if (isPlaying) {
+        timeoutId = setTimeout(playHmm, 50);
+      }
+    });
+  };
 
-      player.on('error', () => {
-        // Ignore errors and continue looping
-        if (isPlaying) {
-          timeoutId = setTimeout(playBeep, 50);
-        }
-      });
-    };
-
-    isPlaying = true;
-    playBeep();
-
-  } catch (e) {
-    // If beep generation fails, silently continue
-  }
+  isPlaying = true;
+  playHmm();
 
   // Return stop function
   return () => {
@@ -301,12 +256,6 @@ function playDummySound() {
     }
     if (player) {
       player.kill();
-    }
-    // Clean up beep file
-    try {
-      fs.unlinkSync(beepFile);
-    } catch (e) {
-      // Ignore cleanup errors
     }
   };
 }
