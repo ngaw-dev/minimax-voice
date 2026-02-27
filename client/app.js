@@ -2,6 +2,12 @@
 let conversationHistory = [];
 let isPlaying = {};
 let currentAudio = null;
+let waitingMusic = null;
+
+// Load waiting music
+const waitingMusicAudio = new Audio('/waiting-music.mp3');
+waitingMusicAudio.loop = true;
+waitingMusicAudio.volume = 0.3; // 30% volume
 
 // DOM elements
 const messagesContainer = document.getElementById('messages');
@@ -49,6 +55,17 @@ function enableInput() {
 function disableInput() {
   messageInput.disabled = true;
   sendButton.disabled = true;
+}
+
+// Waiting music controls
+function playWaitingMusic() {
+  waitingMusicAudio.currentTime = 0;
+  waitingMusicAudio.play().catch(e => console.log('Waiting music play failed:', e));
+}
+
+function stopWaitingMusic() {
+  waitingMusicAudio.pause();
+  waitingMusicAudio.currentTime = 0;
 }
 
 // Add message to chat
@@ -217,6 +234,7 @@ chatForm.addEventListener('submit', async (e) => {
   disableInput();
   setLoading(true);
   showTyping();
+  playWaitingMusic(); // Start waiting music
 
   try {
     const response = await fetch('/api/chat', {
@@ -249,6 +267,7 @@ chatForm.addEventListener('submit', async (e) => {
     console.error('Chat error:', error);
     addError(error.message || 'Network error');
   } finally {
+    stopWaitingMusic(); // Stop waiting music
     hideTyping();
     setLoading(false);
     enableInput();

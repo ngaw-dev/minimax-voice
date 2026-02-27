@@ -17,3 +17,4 @@ Thumbs.db
 npm-debug.log*
 pnpm-debug.log*
 !hmm.mp3
+!waiting-music.mp3
