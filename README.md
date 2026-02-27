@@ -152,6 +152,10 @@ When a text file exceeds 10,000 characters:
 - Interjection tags: Only supported when using speech-2.8-hd or speech-2.8-turbo models. Supported interjections: (laughs), (chuckle), (coughs), (clear-throat), (groans), (breath), (pant), (inhale), (exhale), (gasps), (sniffs), (sighs), (snorts), (burps), (lip-smacking), (humming), (hissing), (emm), (sneezes).
 - Emotions: Not supported yet
 
+# TODO
+- https://elevenlabs.io/speech-to-text
+- Check usage https://platform.minimax.io/user-center/payment/audio-subscription
+
 ## License
 
 MIT

@@ -3,6 +3,10 @@ import axios from 'axios';
 const ANTHROPIC_BASE_URL = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 const DEFAULT_MODEL = process.env.ANTHROPIC_DEFAULT_MODEL || 'claude-3-5-haiku-20241022';
+const MAX_RESPONSE_WORDS = 200;
+
+// System prompt
+const SYSTEM_PROMPT = `You are a helpful assistant. Keep your responses concise and to the point. Maximum ${MAX_RESPONSE_WORDS} words per response.`;
 
 /**
  * Get AI response from Anthropic API
@@ -26,7 +30,8 @@ export async function getChatResponse(message, conversationHistory = []) {
       `${ANTHROPIC_BASE_URL}/v1/messages`,
       {
         model: DEFAULT_MODEL,
-        max_tokens: 1000,
+        max_tokens: 400, // ~200 words
+        system: SYSTEM_PROMPT,
         messages: messages
       },
       {

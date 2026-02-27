@@ -53,6 +53,7 @@ function disableInput() {
 
 // Add message to chat
 function addMessage(type, content, audioData = null) {
+  const messageId = Date.now();
   const messageDiv = document.createElement('div');
   messageDiv.className = `message ${type}`;
 
@@ -81,7 +82,6 @@ function addMessage(type, content, audioData = null) {
       Play
     `;
 
-    const messageId = Date.now();
     playButton.onclick = () => playAudio(messageId, audioData, playButton);
 
     audioControls.appendChild(playButton);
