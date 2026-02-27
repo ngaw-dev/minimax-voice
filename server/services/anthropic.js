@@ -6,7 +6,9 @@ const DEFAULT_MODEL = process.env.ANTHROPIC_DEFAULT_MODEL || 'claude-3-5-haiku-2
 const MAX_RESPONSE_WORDS = 200;
 
 // System prompt
-const SYSTEM_PROMPT = `You are a helpful assistant. Keep your responses concise and to the point. Maximum ${MAX_RESPONSE_WORDS} words per response.`;
+const SYSTEM_PROMPT = `You are a helpful assistant.
+
+CRITICAL: Your response MUST be under 200 words. Be concise and direct. If the user asks for code or detailed explanations, keep them brief. Do not exceed 200 words under any circumstances.`;
 
 /**
  * Get AI response from Anthropic API
@@ -30,7 +32,7 @@ export async function getChatResponse(message, conversationHistory = []) {
       `${ANTHROPIC_BASE_URL}/v1/messages`,
       {
         model: DEFAULT_MODEL,
-        max_tokens: 400, // ~200 words
+        max_tokens: 250, // Hard limit for ~200 words
         system: SYSTEM_PROMPT,
         messages: messages
       },
